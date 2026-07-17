@@ -199,34 +199,41 @@ def pick_best_strike(
         each_side = max(each_side, 18)
     elif max_prem < 500:
         each_side = max(each_side, 12)
+    elif max_prem < 700:
+        each_side = max(each_side, 25)  # Rs ~10k books: ATM often unaffordable
+
+    def _scan(each: int) -> list[StrikePick]:
+        strike_list = _strike_list(spot, each, OPTION_MODEL["strike_step"])
+        chain = _chain_rows(kite, expiry, opt_type, strike_list)
+        if not chain:
+            return []
+        q = _batch_quote(kite, chain)
+        oi = [
+            float(q.get(f"NFO:{r['tradingsymbol']}", {}).get("oi") or 0)
+            for r in chain
+        ]
+        out: list[StrikePick] = []
+        for row in chain:
+            pick = score_candidate(spot, row, q, opt_type, confidence, balance, oi)
+            if pick:
+                out.append(pick)
+        out.sort(key=lambda p: p.score, reverse=True)
+        return out
 
     expiry = nearest_expiry_options(kite)
-    strikes = _strike_list(spot, each_side, OPTION_MODEL["strike_step"])
-    rows = _chain_rows(kite, expiry, opt_type, strikes)
-    if not rows:
+    picks = _scan(each_side)
+    if not picks and each_side < 40:
+        picks = _scan(40)
+    elif picks and not any(p.cost_inr <= balance for p in picks) and each_side < 40:
+        wide = _scan(40)
+        if wide:
+            picks = wide
+
+    if not picks:
         if require_affordable:
             return {"has_option_data": False, "skip_reason": "empty_chain"}
         return _fallback_atm(spot, pred_up)
 
-    quotes = _batch_quote(kite, rows)
-    oi_vals = [
-        float(quotes.get(f"NFO:{r['tradingsymbol']}", {}).get("oi") or 0) for r in rows
-    ]
-
-    picks: list[StrikePick] = []
-    for row in rows:
-        pick = score_candidate(
-            spot, row, quotes, opt_type, confidence, balance, oi_vals
-        )
-        if pick:
-            picks.append(pick)
-
-    if not picks:
-        if require_affordable:
-            return {"has_option_data": False, "skip_reason": "no_liquid_strikes"}
-        return _fallback_atm(spot, pred_up)
-
-    picks.sort(key=lambda p: p.score, reverse=True)
     affordable = [p for p in picks if p.cost_inr <= balance]
     if require_affordable:
         if not affordable:

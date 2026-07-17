@@ -55,15 +55,50 @@ def should_alert(signal: LiveSignal, alert_threshold: float | None = None) -> bo
     return signal.confidence >= threshold
 
 
+def _option_trade_line(signal: LiveSignal) -> str:
+    """Human-readable CE/PE pick (BUY/SELL on index = buy CE/PE, not futures)."""
+    opt_side = "CE" if signal.pred_up == 1 else "PE"
+    if signal.has_option_data and signal.recommended_option:
+        budget = _strike_budget_inr()
+        affordable = (
+            "fits budget"
+            if signal.option_cost_inr <= budget
+            else "over budget — see runners-up"
+        )
+        return (
+            f"BUY {opt_side}: {signal.recommended_option} "
+            f"@ Rs {signal.option_ltp:.2f} "
+            f"(~Rs {signal.option_cost_inr:,.0f}/lot, {affordable})\n"
+            f"Strike {signal.option_strike:,.0f} | {signal.strike_pick_reason}"
+        )
+    return (
+        f"BUY {opt_side} on nearest weekly expiry "
+        f"(Kite login required for strike pick)\n"
+        f"Index {signal.banknifty_close:,.2f} — "
+        f"{'calls' if signal.pred_up == 1 else 'puts'} gain if BNF moves "
+        f"{signal.direction.lower()} next 2 min"
+    )
+
+
+def _strike_budget_inr() -> float:
+    from config import PAPER_CAPITALS, STRIKE_SELECT
+
+    caps = PAPER_CAPITALS.get("balances") or []
+    if caps:
+        return float(caps[0]) * float(PAPER_CAPITALS.get("cash_deploy_frac", 0.80))
+    return float(STRIKE_SELECT.get("balance_inr", 5000))
+
+
 def send_trade_alert(signal: LiveSignal) -> None:
     """Fire desktop + console alert for moderate (65%+) or strong (85%+) setups."""
-    action = signal.lean_action
+    opt_side = "CE" if signal.pred_up == 1 else "PE"
+    action = f"BUY {opt_side}"
     tag = signal.strength
     title = f"BANKNIFTY {action} [{tag}] — {signal.confidence:.0%}"
     body = (
-        f"{action} BANKNIFTY JUL FUT | index proxy {signal.banknifty_close:,.2f}\n"
-        f"Predict {signal.direction} next 2 min | bar {signal.bar_time_ist}\n"
-        f"{signal.note}"
+        f"{_option_trade_line(signal)}\n"
+        f"BNF {signal.banknifty_close:,.2f} | predict {signal.direction} next 2 min\n"
+        f"bar {signal.bar_time_ist} | {signal.note}"
     )
 
     _ensure_dirs()
@@ -98,7 +133,7 @@ def format_poll_line(signal: LiveSignal) -> str:
     """One-line status for every 30s poll."""
     src = signal.fut_symbol or "index"
     line = (
-        f"  {signal.lean_action} | {src} {signal.banknifty_close:,.2f} | "
+        f"  {'BUY CE' if signal.pred_up == 1 else 'BUY PE'} | {src} {signal.banknifty_close:,.2f} | "
         f"conf {signal.confidence:.1%} [{signal.strength}] | "
         f"{signal.direction} 2m | bar {signal.bar_time_ist} | "
         f"via {signal.data_source} | "

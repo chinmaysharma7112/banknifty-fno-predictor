@@ -114,7 +114,7 @@ OPTION_MODEL = {
 # Live strike picker — which CE/PE to buy among dozens on chain
 STRIKE_SELECT = {
     "enabled": True,
-    "balance_inr": 5000,            # max 1-lot premium you can pay
+    "balance_inr": 10000,           # max 1-lot premium you can pay (matches PAPER_CAPITALS)
     "strikes_each_side": 6,         # scan ATM ± 6 strikes (13 total per side)
     "min_premium": 25,              # skip illiquid penny options
     "max_premium": 900,             # skip very expensive deep ITM

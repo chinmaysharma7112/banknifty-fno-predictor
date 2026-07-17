@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.txt
+*.joblib
+data/
+.DS_Store
+output/models/
+*.parquet
+.ipynb_checkpoints/

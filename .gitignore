@@ -7,6 +7,10 @@ data/sample/
 data/public/
 data/merged/
 data/aeron7-repo/
+horizons/sec/data/
+horizons/sec/output/
+horizons/day/data/
+horizons/day/output/
 data/aeron7-repo-test/
 data/dropbox-intraday/
 data/Intraday-1-Min-Data.zip

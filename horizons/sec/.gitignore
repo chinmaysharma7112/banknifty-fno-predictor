@@ -1,0 +1,15 @@
+.env
+.env.txt
+__pycache__/
+*.pyc
+.venv/
+venv/
+data/record/
+data/models/
+output/
+!output/paper/
+!output/paper/**
+*.parquet
+.DS_Store
+.idea/
+.vscode/

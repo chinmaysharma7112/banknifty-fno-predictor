@@ -15,6 +15,8 @@ from config import (
     MERGED_DIR,
     MODEL_DIR,
     MONITOR,
+    PAPER_CAPITALS,
+    STRIKE_SELECT,
     TARGET_SYMBOL,
     TRADING,
 )
@@ -473,6 +475,13 @@ def predict_live(
     )
 
 
+def _strike_budget_inr() -> float:
+    caps = PAPER_CAPITALS.get("balances") or []
+    if caps:
+        return float(caps[0]) * float(PAPER_CAPITALS.get("cash_deploy_frac", 0.80))
+    return float(STRIKE_SELECT.get("balance_inr", 5000))
+
+
 def _option_metadata(
     data_source: str,
     bnf_close: float,
@@ -485,7 +494,12 @@ def _option_metadata(
     try:
         from src.strike_selector import pick_best_strike
 
-        return pick_best_strike(pred_up, confidence, spot=bnf_close)
+        return pick_best_strike(
+            pred_up,
+            confidence,
+            spot=bnf_close,
+            balance_inr=_strike_budget_inr(),
+        )
     except Exception:
         try:
             from src.kite_options import quote_atm_pair
